@@ -807,15 +807,41 @@ app.put("/api/inventory/items/update/:id", async (req, res) => {
 
 // Delete item (hard delete item + stock row)
 // NOTE: If you prefer soft-delete, we can change to a flag instead
+// Delete item (safe delete with existence check)
 app.delete("/api/inventory/items/delete/:id", async (req, res) => {
   const id = req.params.id;
+
   try {
-    await pool.query("DELETE FROM tblClinicStock WHERE tblItemInfo_item_id = ?", [id]);
-    await pool.query("DELETE FROM tblItemInfo WHERE item_id = ?", [id]);
+    // 1. Check if the item exists in tblItemInfo
+    const [exists] = await pool.query(
+      "SELECT item_id FROM tblItemInfo WHERE item_id = ? LIMIT 1",
+      [id]
+    );
+
+    if (exists.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: "Item does not exist or was already deleted."
+      });
+    }
+
+    // 2. Delete stock row first (because of foreign key constraint)
+    await pool.query(
+      "DELETE FROM tblClinicStock WHERE tblItemInfo_item_id = ?",
+      [id]
+    );
+
+    // 3. Delete item information
+    await pool.query(
+      "DELETE FROM tblItemInfo WHERE item_id = ?",
+      [id]
+    );
+
     res.json({ success: true });
+
   } catch (err) {
     console.error("DELETE inventory item error:", err);
-    res.status(500).json({ error: "Database error" });
+    res.status(500).json({ success: false, error: "Database error." });
   }
 });
 
