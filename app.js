@@ -1043,12 +1043,10 @@ app.get("/api/dashboard/items/lowstock", async (req, res) => {
 
 });
 app.get("/api/dashboard/appt/today", async (req, res) => {
-  const today = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'Asia/Manila',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit'
-}).format(new Date());
+  const todayPH = new Date().toLocaleString("en-US", { timeZone: "Asia/Manila" });
+  const [month, day, year] = todayPH.split(",")[0].split("/");
+  const today = `${year}-${month.padStart(2,"0")}-${day.padStart(2,"0")}`;
+
   try {
     const [rows] = await pool.query(`
       SELECT COUNT(*) AS totalAppt
