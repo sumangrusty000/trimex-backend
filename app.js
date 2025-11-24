@@ -812,7 +812,7 @@ app.delete("/api/inventory/items/delete/:id", async (req, res) => {
   const id = req.params.id;
 
   try {
-    // 1. Check if the item exists in tblItemInfo
+    // 1. Check if item exists
     const [exists] = await pool.query(
       "SELECT item_id FROM tblItemInfo WHERE item_id = ? LIMIT 1",
       [id]
@@ -825,13 +825,19 @@ app.delete("/api/inventory/items/delete/:id", async (req, res) => {
       });
     }
 
-    // 2. Delete stock row first (because of foreign key constraint)
+    // 2. Delete logs FIRST (because of foreign key constraint)
+    await pool.query(
+      "DELETE FROM tblInventoryLogs WHERE tblItemInfo_item_id = ?",
+      [id]
+    );
+
+    // 3. Delete stock row
     await pool.query(
       "DELETE FROM tblClinicStock WHERE tblItemInfo_item_id = ?",
       [id]
     );
 
-    // 3. Delete item information
+    // 4. Delete item info
     await pool.query(
       "DELETE FROM tblItemInfo WHERE item_id = ?",
       [id]
@@ -844,6 +850,7 @@ app.delete("/api/inventory/items/delete/:id", async (req, res) => {
     res.status(500).json({ success: false, error: "Database error." });
   }
 });
+
 
 /*
   Update stock quantity
